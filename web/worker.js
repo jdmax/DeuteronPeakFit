@@ -37,8 +37,8 @@ async function init() {
   await micropip.install('lmfit');
 
   status('loading', 'Loading deuteron_fit…');
-  // deuteron_fit.py lives at the repo root; a local copy next to the page also works.
-  const moduleSrc = await fetchFirst(['../deuteron_fit.py', './deuteron_fit.py']);
+  // Deployed site: deuteron_fit.py sits next to the page. Local checkout: repo root.
+  const moduleSrc = await fetchFirst(['./deuteron_fit.py', '../deuteron_fit.py']);
   const runnerSrc = await fetchFirst(['./fit_runner.py']);
   pyodide.FS.writeFile('deuteron_fit.py', moduleSrc);
   pyodide.FS.writeFile('fit_runner.py', runnerSrc);

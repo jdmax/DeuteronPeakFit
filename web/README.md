@@ -48,12 +48,26 @@ browser caches them.
 | `worker.js` | Web Worker that loads Pyodide and runs fits off the main thread |
 | `fit_runner.py` | Python bridge between the page and `deuteron_fit`, using JSON in and out |
 
-## Hosting
+## Deployment (GitHub Pages)
 
-The page is static, so any static host works, including GitHub Pages serving
-the repository root. If you host `web/` on its own, copy `deuteron_fit.py`
-into the same folder: the worker tries `./deuteron_fit.py` when
-`../deuteron_fit.py` is missing. The "Load example signal" button also needs
-`../example_data/example_data.json`.
+[`.github/workflows/pages.yml`](../.github/workflows/pages.yml) publishes the
+demo at `https://<user>.github.io/DeuteronPeakFit/`. It runs on every push to
+`master` that touches `web/`, `deuteron_fit.py` or the example data. You can
+also start it by hand from the Actions tab.
+
+The workflow:
+
+1. Smoke-tests `fit_runner.py` against the current `deuteron_fit.py`. All three
+   fits must converge on the example signal, otherwise nothing is deployed.
+2. Assembles a self-contained site in which the page, `deuteron_fit.py` and
+   `example_data/example_data.json` sit side by side.
+3. Uploads that site and deploys it.
+
+**One-time setup:** in the repository, go to *Settings → Pages → Build and
+deployment → Source* and choose **GitHub Actions**.
+
+The page looks for `deuteron_fit.py` and `example_data/` next to itself first
+(the deployed layout), then in `../` (a local checkout). Any other static host
+works with either layout.
 
 To change the Pyodide version, edit `PYODIDE_VERSION` in `worker.js`.

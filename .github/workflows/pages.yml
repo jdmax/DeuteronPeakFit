@@ -1,0 +1,85 @@
+# Builds the Pyodide web demo (web/) and deploys it to GitHub Pages.
+#
+# One-time setup: Settings -> Pages -> Build and deployment -> Source: "GitHub Actions".
+
+name: Deploy web demo
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'web/**'
+      - 'deuteron_fit.py'
+      - 'example_data/example_data.json'
+      - '.github/workflows/pages.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Let an in-progress deployment finish; queue at most one more.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # Make sure the page's Python bridge still works with the current module
+      # before publishing it. All three fits must converge on the example signal.
+      - name: Smoke-test fit_runner
+        run: |
+          pip install numpy scipy lmfit
+          python - <<'EOF'
+          import json, sys
+          sys.path[:0] = ['.', 'web']
+          import fit_runner as fr
+
+          with open('example_data/example_data.json') as f:
+              data = json.loads(f.read().strip().splitlines()[-1])
+          values = dict(A=0.03, G=-0.00003, r=1.2, wQ=0.027, wL=32.69, eta=-0.02,
+                        xi=-0.001, phase=0.0, c3=0, c2=0, c1=0, c0=0)
+          params = {k: {'value': v, 'vary': True, 'min': None, 'max': None}
+                    for k, v in values.items()}
+          for kind in fr.FITTERS:
+              out = json.loads(fr.run_fit(json.dumps(dict(
+                  kind=kind, freqs=data['freq_list'], signal=data['fitsub'], params=params))))
+              P = out['polarization']['P']
+              print(f"{kind:18s} success={out['stats']['success']}  P={P * 100:.2f}%")
+              assert out['stats']['success'], kind
+              assert 0.3 < P < 0.5, (kind, P)
+          EOF
+
+      # Self-contained site: page files plus the module and example data beside them.
+      - name: Assemble site
+        run: |
+          mkdir -p _site/example_data
+          cp web/index.html web/style.css web/app.js web/worker.js web/fit_runner.py _site/
+          cp deuteron_fit.py _site/
+          cp example_data/example_data.json _site/example_data/
+          ls -R _site
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

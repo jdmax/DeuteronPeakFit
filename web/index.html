@@ -1,146 +1,179 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Deuteron Peak Fit — in the browser</title>
-  <link rel="stylesheet" href="style.css">
-  <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js" charset="utf-8"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Deuteron Peak Fit</title>
+<meta name="description" content="Fit spin-1 deuteron NMR signals to the Dulya lineshape and get vector and tensor polarization, computed in the browser with Pyodide.">
+<meta name="author" content="J. Maxwell">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js" charset="utf-8"></script>
 </head>
 <body>
-  <header class="site-header">
-    <div>
-      <h1>Deuteron Peak Fit</h1>
-      <p class="lede">
-        Fit spin-1 NMR signals to the Dulya lineshape with
-        <a href="https://github.com/jdmax/DeuteronPeakFit"><code>deuteron_fit</code></a>
-        and lmfit — running in your browser via
-        <a href="https://pyodide.org/">Pyodide</a>. Nothing is uploaded.
-      </p>
-    </div>
-    <div id="status" class="status" data-state="loading" role="status" aria-live="polite">
-      <span class="dot" aria-hidden="true"></span><span id="status-text">Starting…</span>
-    </div>
+
+<div class="wrap">
+  <header>
+    <h1>Deuteron Peak Fit</h1>
+    <p>Fit a spin-1 NMR signal to the Dulya lineshape of quadrupole-split Pake doublets and read off the vector and
+      tensor polarization. The fit runs in your browser with the same Python code as the
+      <a href="https://github.com/jdmax/DeuteronPeakFit">DeuteronPeakFit</a> repository, using lmfit in Pyodide.
+      Your data stays on your computer. Start from the Run Group C example or open your own signal, adjust the
+      starting values until the dashed curve is close, then run the fit.</p>
   </header>
 
-  <main class="layout">
-    <!-- ── Controls ─────────────────────────────────────────── -->
-    <aside class="panel controls">
-      <section>
-        <h2>1. Data</h2>
-        <div class="row">
-          <button id="load-example" type="button">Load example signal</button>
-          <label class="file-button">
-            Open file…
-            <input id="file-input" type="file" accept=".json,.jsonl,.csv,.txt,.dat,.tsv">
-          </label>
-        </div>
-        <p class="hint">JSON (object, list of objects, or one object per line) or CSV / whitespace columns.</p>
-        <div id="data-options" class="grid-2" hidden>
-          <label id="event-wrap" class="span-2">Event
-            <select id="event-select"></select>
-          </label>
-          <label>Frequency
-            <select id="x-select"></select>
-          </label>
-          <label>Signal
-            <select id="y-select"></select>
-          </label>
-        </div>
-        <p id="data-summary" class="hint"></p>
-      </section>
-
-      <section>
-        <h2>2. Model</h2>
-        <div class="segmented" role="radiogroup" aria-label="Fit function">
-          <label><input type="radio" name="kind" value="fit"> <code>fit</code></label>
-          <label><input type="radio" name="kind" value="fit_complex" checked> <code>fit_complex</code></label>
-          <label><input type="radio" name="kind" value="fit_complex_cubic"> <code>fit_complex_cubic</code></label>
-        </div>
-        <p id="kind-desc" class="hint"></p>
-      </section>
-
-      <section>
-        <h2>3. Initial parameters</h2>
-        <table class="param-table">
-          <thead>
-            <tr><th>Param</th><th>Value</th><th title="Let lmfit vary this parameter">Vary</th><th>Min</th><th>Max</th></tr>
-          </thead>
-          <tbody id="param-body"></tbody>
-        </table>
-        <div class="row">
-          <button id="reset-params" type="button" class="secondary">Reset defaults</button>
-          <button id="use-results" type="button" class="secondary" disabled>Use fit results</button>
-        </div>
-        <p class="hint">The dashed curve on the plot is the model at these values. Hover a name for its meaning.</p>
-      </section>
-
-      <div class="actions">
-        <button id="run-fit" type="button" class="primary" disabled>Run fit</button>
-        <p id="message" class="message" role="alert"></p>
+  <div class="controls" role="group" aria-label="Data and model">
+    <div class="ctl">
+      <span class="eyebrow">Data</span>
+      <div class="row">
+        <button class="btn" id="load-example" type="button">Load example</button>
+        <label class="btn" for="file-input">Open file…</label>
+        <input id="file-input" type="file" accept=".json,.jsonl,.csv,.txt,.dat,.tsv" hidden>
       </div>
-    </aside>
-
-    <!-- ── Output ───────────────────────────────────────────── -->
-    <section class="output">
-      <div class="panel">
-        <div id="plot" class="plot" aria-label="Signal, initial guess, fit and residuals"></div>
-        <p id="plot-empty" class="empty">Load the example signal or open a file to begin.</p>
+    </div>
+    <div class="ctl" id="event-wrap" hidden>
+      <label class="eyebrow" for="event-select">Event</label>
+      <select id="event-select"></select>
+    </div>
+    <div class="ctl" data-needs-data hidden>
+      <label class="eyebrow" for="x-select">Frequency</label>
+      <select id="x-select"></select>
+    </div>
+    <div class="ctl" data-needs-data hidden>
+      <label class="eyebrow" for="y-select">Signal</label>
+      <select id="y-select"></select>
+    </div>
+    <div class="ctl">
+      <span class="eyebrow">Fit function</span>
+      <div class="seg mono" id="kind-seg">
+        <button type="button" data-v="fit">fit</button>
+        <button type="button" data-v="fit_complex">fit_complex</button>
+        <button type="button" data-v="fit_complex_cubic">fit_complex_cubic</button>
       </div>
+    </div>
+    <p class="coil-note"><span id="data-summary">No signal loaded.</span> <span id="kind-desc"></span></p>
+  </div>
 
-      <div id="results" class="results" hidden>
-        <div class="tiles">
-          <div class="tile">
-            <div class="tile-label">Vector polarization <i>P</i></div>
-            <div class="tile-value" id="P-value">—</div>
-            <div class="tile-sub" id="P-err"></div>
-          </div>
-          <div class="tile">
-            <div class="tile-label">Tensor polarization <i>P</i><sub>zz</sub></div>
-            <div class="tile-value" id="Pzz-value">—</div>
-            <div class="tile-sub" id="Pzz-err"></div>
-          </div>
-          <div class="tile">
-            <div class="tile-label">Reduced χ²</div>
-            <div class="tile-value small" id="redchi">—</div>
-            <div class="tile-sub" id="fit-status"></div>
-          </div>
+  <section class="panel" aria-labelledby="paramHead">
+    <div class="card-head">
+      <h2 id="paramHead">Starting values</h2>
+      <span class="status" role="status"><i class="dot busy" id="status-dot"></i><span id="status-text">Loading Python (Pyodide)…</span></span>
+    </div>
+    <p>How well the fit works depends on the starting values. Edit them and the dashed curve on the plot below
+      redraws the model at those values. Untick <em>Vary</em> to hold a parameter fixed, and set limits to keep it
+      in range. Frequencies (ω<sub>L</sub>, ω<sub>Q</sub>) use the same units as your frequency data.</p>
+    <div class="scroll">
+      <table class="params">
+        <thead><tr><th>Parameter</th><th>Meaning</th><th>Value</th><th>Vary</th><th>Min</th><th>Max</th></tr></thead>
+        <tbody id="param-body"></tbody>
+      </table>
+    </div>
+    <div class="designer-actions">
+      <button class="btn primary" id="run-fit" type="button" disabled>Run fit</button>
+      <button class="btn" id="use-results" type="button" disabled>Start from fit result</button>
+      <button class="btn" id="reset-params" type="button">Reset</button>
+      <span class="status" id="message" aria-live="polite"></span>
+    </div>
+  </section>
+
+  <section class="panel" aria-labelledby="fitHead">
+    <h2 id="fitHead">Signal and fit</h2>
+    <p>The polarization comes from the fitted population ratio r: P = (r² − 1)/(r² + r + 1) and
+      P<sub>zz</sub> = (r − 1)²/(r² + r + 1), with uncertainties carried through from lmfit's error on r.</p>
+    <div class="dgrid">
+      <div class="dctl">
+        <div>
+          <div class="eyebrow">Vector polarization P</div>
+          <div class="big" id="P-big">–</div>
         </div>
-
-        <div class="panel">
-          <h2>Fitted parameters</h2>
-          <table class="result-table">
-            <thead><tr><th>Param</th><th>Initial</th><th>Fitted</th><th>Std. error</th></tr></thead>
-            <tbody id="result-body"></tbody>
-          </table>
-          <p id="stderr-note" class="hint" hidden>
-            lmfit could not estimate uncertainties for this fit (the covariance matrix was not available).
-          </p>
-          <div class="row">
-            <button id="download-csv" type="button" class="secondary">Download curves (CSV)</button>
-          </div>
+        <div class="dread" aria-live="polite">
+          <span class="hdr">Result</span><span class="hdr" style="text-align:right">value</span><span class="hdr" style="text-align:right">± error</span>
+          <span class="k strong">Vector P</span><span class="v strong" id="P-value">–</span><span class="e" id="P-err"></span>
+          <span class="k strong">Tensor P<sub>zz</sub></span><span class="v strong" id="Pzz-value">–</span><span class="e" id="Pzz-err"></span>
+          <span class="k">Population ratio r</span><span class="v" id="r-value">–</span><span class="e" id="r-err"></span>
+          <hr>
+          <span class="k">Reduced χ²</span><span class="v" id="redchi">–</span><span class="e"></span>
+          <span class="k">Points / varied</span><span class="v" id="npts">–</span><span class="e"></span>
+          <span class="k">Evaluations</span><span class="v" id="nfev">–</span><span class="e"></span>
+          <span class="k">Time</span><span class="v" id="elapsed">–</span><span class="e"></span>
         </div>
-
-        <details class="panel">
-          <summary>lmfit fit report</summary>
-          <pre id="report"></pre>
-        </details>
+        <div class="row" id="chips"></div>
       </div>
+      <div style="min-width:0; display:flex; flex-direction:column; gap:8px;">
+        <div class="plot-box">
+          <div id="plot" aria-label="Signal, starting-value curve, fit and residuals"></div>
+          <p id="plot-empty" class="empty">Load the example or open a file to see the signal.</p>
+        </div>
+        <div class="legend-line" style="margin-top:0">
+          <span><i class="sw" style="background:var(--ink)"></i>signal</span>
+          <span style="color:var(--muted)"><i class="sw dash"></i>starting values</span>
+          <span><i class="sw" style="background:var(--fitc)"></i>fit</span>
+          <span><i class="sw" style="background:var(--copper)"></i>residual (lower pane)</span>
+        </div>
+      </div>
+    </div>
+  </section>
 
-      <details class="panel" open>
-        <summary>Equivalent Python</summary>
-        <p class="hint">The same fit using the module directly — updates with your choices.</p>
-        <pre><code id="python-code"></code></pre>
-        <button id="copy-code" type="button" class="secondary">Copy</button>
-      </details>
-    </section>
-  </main>
+  <section class="panel" id="fit-panel" aria-labelledby="parHead" hidden>
+    <div class="card-head">
+      <h2 id="parHead">Fitted parameters</h2>
+      <button class="btn" id="download-csv" type="button">Download curves (CSV)</button>
+    </div>
+    <p id="stderr-note" hidden>lmfit could not estimate uncertainties for this fit, because the covariance matrix
+      was not available. Starting closer to the answer, holding a poorly determined parameter fixed, or setting
+      limits can help.</p>
+    <div class="scroll">
+      <table>
+        <thead><tr><th>Parameter</th><th class="num">Start</th><th class="num">Fitted</th><th class="num">Std. error</th></tr></thead>
+        <tbody id="result-body"></tbody>
+      </table>
+    </div>
+    <details class="report">
+      <summary>lmfit fit report</summary>
+      <pre id="report"></pre>
+    </details>
+  </section>
 
-  <footer class="site-footer">
-    Lineshape after Dulya <i>et al.</i>, NIM A 398 (1997) 109; complex lineshape after
-    Kisselev <i>et al.</i>, NIM A 354 (1995) 249 and McClellan, EPJ A 61 (2025) 176.
-  </footer>
+  <section class="panel" aria-labelledby="pyHead">
+    <div class="card-head">
+      <h2 id="pyHead">The same fit in Python</h2>
+      <button class="btn" id="copy-code" type="button">Copy</button>
+    </div>
+    <p>This script runs the fit set up on this page with the module directly. It changes as you change the
+      signal, fit function and starting values.</p>
+    <pre><code id="python-code"></code></pre>
+  </section>
 
-  <script src="app.js"></script>
+  <section class="notes">
+    <h3>What the fit does</h3>
+    <ul>
+      <li>The lineshape is the powder-averaged spin-1 line of Dulya <i>et al.</i>, NIM A 398 (1997) 109, translated
+        from the original C code. <code>fit</code> uses the absorption part only.</li>
+      <li><code>fit_complex</code> adds the dispersion part, computed analytically as the Kramers–Kronig partner of
+        the absorption (Kisselev <i>et al.</i>, NIM A 354 (1995) 249; McClellan, EPJ A 61 (2025) 176). The two are mixed
+        by the phase angle, in radians. <code>fit_complex_cubic</code> also fits a cubic baseline in frequency.</li>
+      <li>Parameters follow Dulya's convention. A is the dipolar broadening width, G a scale factor, r the
+        m = +1 to m = −1 population ratio, ω<sub>Q</sub> the quadrupolar splitting width, ω<sub>L</sub> the Larmor
+        frequency, η the peak asymmetry and ξ the false asymmetry from mistuning.</li>
+      <li>Fits use lmfit's default Levenberg–Marquardt least squares. The standard errors come from its covariance
+        estimate and are shown as – when it cannot make one.</li>
+      <li>Signals can be JSON (one object, a list of objects, or one object per line, as written by the NMR DAQ) or
+        CSV and whitespace columns with an optional header row. The default starting values are those for the
+        example event, a 42% polarized ND<sub>3</sub> signal at 5 T from Run Group C at Jefferson Lab.</li>
+    </ul>
+  </section>
+
+  <footer class="site">Source and examples:
+    <a href="https://github.com/jdmax/DeuteronPeakFit">github.com/jdmax/DeuteronPeakFit</a>.
+    Also in the browser: <a href="https://jdmax.github.io/nmr_coil_sim/">NMR Coil Raster Explorer</a> and
+    <a href="https://jdmax.github.io/QMeterSim">QMeterSim</a>.<br>
+    By <a href="https://orcid.org/0000-0003-2710-4646">J. Maxwell</a>.
+    <a href="https://github.com/jdmax/DeuteronPeakFit/blob/master/LICENSE">MIT license</a>.</footer>
+</div>
+
+<script src="app.js" defer></script>
 </body>
 </html>

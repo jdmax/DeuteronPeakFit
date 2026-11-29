@@ -91,8 +91,10 @@ function call(cmd, payload) {
   });
 }
 
+const STATUS_DOT = { loading: 'busy', busy: 'busy', ready: 'ok', error: 'err' };
+
 function setStatus(stateName, text) {
-  $('status').dataset.state = stateName;
+  $('status-dot').className = `dot ${STATUS_DOT[stateName] || ''}`;
   $('status-text').textContent = text;
 }
 
@@ -172,7 +174,7 @@ function loadSource(source) {
   evSel.innerHTML = '';
   source.events.forEach((ev, i) => evSel.add(new Option(eventLabel(ev, i), i)));
   $('event-wrap').hidden = source.events.length < 2;
-  $('data-options').hidden = false;
+  document.querySelectorAll('[data-needs-data]').forEach((el) => { el.hidden = false; });
   selectEvent(0);
 }
 
@@ -217,7 +219,12 @@ function applyDataSelection() {
 
 async function loadExample() {
   try {
-    const resp = await fetch('../example_data/example_data.json');
+    // Deployed site: example_data/ sits next to the page. Local checkout: repo root.
+    let resp;
+    for (const url of ['./example_data/example_data.json', '../example_data/example_data.json']) {
+      resp = await fetch(url);
+      if (resp.ok) break;
+    }
     if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
     const source = parseText(await resp.text(), 'example_data/example_data.json');
     source.isExample = true;
@@ -249,11 +256,12 @@ function buildParamTable() {
     const tr = document.createElement('tr');
     tr.className = p.vary ? '' : 'fixed';
     tr.innerHTML = `
-      <td title="${PARAM_DEFS[name].desc}">${name}</td>
-      <td><input type="number" step="any" class="val" aria-label="${name} initial value"></td>
+      <td>${name}</td>
+      <td class="meaning">${PARAM_DEFS[name].desc}</td>
+      <td><input type="number" step="any" class="val" aria-label="${name} starting value"></td>
       <td><input type="checkbox" aria-label="vary ${name}"></td>
-      <td><input type="number" step="any" class="min" placeholder="−∞" aria-label="${name} minimum"></td>
-      <td><input type="number" step="any" class="max" placeholder="+∞" aria-label="${name} maximum"></td>`;
+      <td><input type="number" step="any" class="lim" placeholder="−∞" aria-label="${name} minimum"></td>
+      <td><input type="number" step="any" class="lim" placeholder="+∞" aria-label="${name} maximum"></td>`;
     const [val, vary, min, max] = tr.querySelectorAll('input');
     val.value = p.value;
     vary.checked = p.vary;
@@ -378,81 +386,107 @@ function render() {
   }
   $('plot-empty').hidden = true;
 
+  // Colors and fonts follow the page tokens (same scheme as nmr_coil_sim's canvases).
   const c = {
-    surface: cssVar('--surface-1'), text: cssVar('--text-secondary'), grid: cssVar('--grid'),
-    data: cssVar('--series-1'), fit: cssVar('--series-2'), guess: cssVar('--guess'),
+    bg: cssVar('--canvas-bg'), ink: cssVar('--ink'), muted: cssVar('--muted'), line: cssVar('--line'),
+    fit: cssVar('--fitc'), resid: cssVar('--copper'),
   };
+  const mono = cssVar('--f-mono');
   const x = state.data.freqs;
   const fitOk = state.fit && state.fit.kind === state.kind;
 
   const traces = [{
-    x, y: state.data.signal, name: 'Signal', type: 'scatter', mode: 'lines',
-    line: { color: c.data, width: 2 },
+    x, y: state.data.signal, name: 'signal', type: 'scatter', mode: 'lines',
+    line: { color: c.ink, width: 1.6 },
   }];
   if (state.guess) {
     traces.push({
-      x, y: state.guess, name: 'Initial guess', type: 'scatter', mode: 'lines',
-      line: { color: c.guess, width: 1.5, dash: 'dash' },
+      x, y: state.guess, name: 'starting values', type: 'scatter', mode: 'lines',
+      line: { color: c.muted, width: 1.5, dash: 'dash' },
     });
   }
   if (fitOk) {
     traces.push({
-      x, y: state.fit.best_fit, name: 'Fit', type: 'scatter', mode: 'lines',
+      x, y: state.fit.best_fit, name: 'fit', type: 'scatter', mode: 'lines',
       line: { color: c.fit, width: 2 },
     });
     traces.push({
-      x, y: state.fit.residual, name: 'Residual', type: 'scatter', mode: 'lines',
-      line: { color: c.data, width: 1.5 }, yaxis: 'y2', showlegend: false,
+      x, y: state.fit.residual, name: 'residual', type: 'scatter', mode: 'lines',
+      line: { color: c.resid, width: 1.3 }, yaxis: 'y2',
     });
   }
 
   const axis = {
-    gridcolor: c.grid, zerolinecolor: c.grid, linecolor: c.grid, tickcolor: c.grid,
-    exponentformat: 'e', automargin: true,
+    gridcolor: c.line, zerolinecolor: c.muted, linecolor: c.line, ticks: '',
+    tickfont: { family: mono, size: 11, color: c.muted },
+    exponentformat: 'e', automargin: true, showline: false,
   };
+  const title = (text) => ({ text, font: { size: 11, color: c.muted } });
   const layout = {
-    paper_bgcolor: c.surface, plot_bgcolor: c.surface,
-    font: { color: c.text, family: 'system-ui, sans-serif', size: 12 },
-    margin: { l: 70, r: 16, t: 36, b: 48 },
+    paper_bgcolor: c.bg, plot_bgcolor: c.bg,
+    font: { color: c.muted, family: cssVar('--f-body'), size: 12 },
+    margin: { l: 64, r: 18, t: 18, b: 44 },
+    showlegend: false,
     hovermode: 'x unified',
-    legend: { orientation: 'h', x: 0, y: 1.02, yanchor: 'bottom' },
-    xaxis: { ...axis, title: { text: `Frequency (${state.data.xKey})` }, anchor: fitOk ? 'y2' : 'y' },
-    yaxis: { ...axis, title: { text: `Signal (${state.data.yKey})` }, domain: fitOk ? [0.3, 1] : [0, 1] },
+    hoverlabel: { font: { family: mono, size: 11 } },
+    xaxis: {
+      ...axis, showgrid: true, ticklabelstandoff: 6,
+      title: title(`frequency (${state.data.xKey})`), anchor: fitOk ? 'y2' : 'y',
+    },
+    yaxis: { ...axis, showgrid: false, title: title(state.data.yKey), domain: fitOk ? [0.3, 1] : [0, 1] },
   };
   if (fitOk) {
-    layout.yaxis2 = { ...axis, title: { text: 'Residual' }, domain: [0, 0.22] };
+    layout.yaxis2 = { ...axis, showgrid: false, nticks: 4, title: title('residual'), domain: [0, 0.22] };
   }
-  Plotly.react(plotEl, traces, layout, { responsive: true, displaylogo: false });
+  Plotly.react(plotEl, traces, layout, {
+    responsive: true, displaylogo: false, modeBarButtonsToRemove: ['select2d', 'lasso2d'],
+  });
 }
 
 function renderResults() {
   const fit = state.fit;
-  $('results').hidden = !fit;
+  $('fit-panel').hidden = !fit;
   $('use-results').disabled = !fit;
-  if (!fit) return;
+
+  const set = (id, text) => { $(id).textContent = text; };
+  if (!fit) {
+    for (const id of ['P-big', 'P-value', 'Pzz-value', 'r-value', 'redchi', 'npts', 'nfev', 'elapsed']) set(id, '–');
+    for (const id of ['P-err', 'Pzz-err', 'r-err']) set(id, '');
+    $('chips').innerHTML = '';
+    return;
+  }
 
   const pol = fit.polarization;
-  $('P-value').textContent = pct(pol.P);
-  $('Pzz-value').textContent = pct(pol.Pzz);
-  $('P-err').textContent = pol.P_err !== null ? `± ${pct(pol.P_err)}` : 'uncertainty unavailable';
-  $('Pzz-err').textContent = pol.Pzz_err !== null ? `± ${pct(pol.Pzz_err)}` : 'uncertainty unavailable';
+  const r = fit.params.r;
+  const err = (e, f) => (e === null ? '–' : `±${f(e)}`);
+  set('P-big', pct(pol.P));
+  set('P-value', pct(pol.P));
+  set('P-err', err(pol.P_err, pct));
+  set('Pzz-value', pct(pol.Pzz));
+  set('Pzz-err', err(pol.Pzz_err, pct));
+  set('r-value', fmt(r.value));
+  set('r-err', r.vary ? err(r.stderr, fmt) : 'fixed');
 
   const s = fit.stats;
-  $('redchi').textContent = fmt(s.redchi);
-  const statusEl = $('fit-status');
-  statusEl.textContent = s.success
-    ? `✓ converged · ${s.nfev} evaluations · ${fit.elapsed.toFixed(1)} s`
-    : `✕ ${s.message}`;
-  statusEl.classList.toggle('bad', !s.success);
+  set('redchi', fmt(s.redchi));
+  set('npts', `${s.ndata} / ${s.nvarys}`);
+  set('nfev', String(s.nfev));
+  set('elapsed', `${fit.elapsed.toFixed(2)} s`);
+
+  const chips = [s.success ? ['ok', 'converged'] : ['bad', 'did not converge']];
+  if (!s.errorbars) chips.push(['warn', 'no uncertainties']);
+  chips.push(['neutral', fit.kind]);
+  $('chips').innerHTML = chips.map(([cls, text]) => `<span class="chip ${cls}">${text}</span>`).join('');
+  $('chips').title = s.message;
 
   const body = $('result-body');
   body.innerHTML = '';
   for (const [name, p] of Object.entries(fit.params)) {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td title="${PARAM_DEFS[name].desc}">${name}</td>
-      <td class="muted">${fmt(p.init)}</td>
-      <td>${fmt(p.value)}</td>
-      <td class="muted">${p.vary ? fmt(p.stderr) : 'fixed'}</td>`;
+    tr.innerHTML = `<td class="mono" title="${PARAM_DEFS[name].desc}">${name}</td>
+      <td class="num muted">${fmt(p.init)}</td>
+      <td class="num">${fmt(p.value)}</td>
+      <td class="num muted">${p.vary ? fmt(p.stderr) : 'fixed'}</td>`;
     body.appendChild(tr);
   }
   $('stderr-note').hidden = s.errorbars;
@@ -479,7 +513,7 @@ function showMessage(text, isError = false) {
 function updateButtons() {
   const ok = state.pyReady && state.data && paramsValid() && !state.busy;
   $('run-fit').disabled = !ok;
-  $('run-fit').textContent = state.busy ? 'Fitting…' : `Run ${state.kind}`;
+  $('run-fit').textContent = state.busy ? 'Fitting…' : 'Run fit';
 }
 
 // ── Equivalent Python ──────────────────────────────────────────────────────
@@ -577,6 +611,9 @@ function downloadCsv() {
 function setKind(kind) {
   state.kind = kind;
   state.fit = null;
+  document.querySelectorAll('#kind-seg button').forEach((b) => {
+    b.setAttribute('aria-pressed', String(b.dataset.v === kind));
+  });
   renderResults();
   $('kind-desc').textContent = KINDS[kind].desc;
   buildParamTable();
@@ -600,8 +637,8 @@ $('file-input').addEventListener('change', (e) => {
 $('event-select').addEventListener('change', guard((e) => selectEvent(Number(e.target.value))));
 $('x-select').addEventListener('change', guard(applyDataSelection));
 $('y-select').addEventListener('change', guard(applyDataSelection));
-document.querySelectorAll('input[name="kind"]').forEach((el) =>
-  el.addEventListener('change', () => setKind(el.value)));
+document.querySelectorAll('#kind-seg button').forEach((b) =>
+  b.addEventListener('click', () => { if (b.dataset.v !== state.kind) setKind(b.dataset.v); }));
 $('reset-params').addEventListener('click', () => resetParams());
 $('use-results').addEventListener('click', useResults);
 $('run-fit').addEventListener('click', runFit);
@@ -612,6 +649,7 @@ $('copy-code').addEventListener('click', async () => {
   setTimeout(() => { $('copy-code').textContent = 'Copy'; }, 1200);
 });
 window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', render);
+if (document.fonts) document.fonts.ready.then(render);  // redraw once IBM Plex has loaded
 
 setKind(state.kind);
 loadExample();

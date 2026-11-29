@@ -16,7 +16,7 @@ initial_params = {
     'r':    1.2,      # r > 1 is positive polarization
     'wQ':   0.027,
     'wL':   32.69,
-    'eta': -0.02,
+    'eta':  0.2,      # start above 0: below 0.001 the lineshape ignores eta
     'xi':  -0.001,
     'phase': 0.0,
 }

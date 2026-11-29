@@ -9,7 +9,7 @@ const PARAM_DEFS = {
   r:     { value: 1.2,      desc: 'Population ratio of m=+1 to m=-1 (r > 1 is positive polarization)' },
   wQ:    { value: 0.027,    desc: 'Quadrupolar splitting width (frequency units)' },
   wL:    { value: 32.69,    desc: 'Larmor frequency (frequency units)' },
-  eta:   { value: -0.02,    desc: 'Peak asymmetry factor' },
+  eta:   { value: 0.2,      desc: 'Peak asymmetry factor (start above 0: below 0.001 the line has no η dependence)' },
   xi:    { value: -0.001,   desc: 'False asymmetry correction from mistuning' },
   phase: { value: 0,        desc: 'Absorption/dispersion mixing angle (radians)' },
   c3:    { value: 0,        desc: 'Cubic baseline: w³ coefficient' },

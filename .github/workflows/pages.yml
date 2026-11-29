@@ -46,7 +46,7 @@ jobs:
 
           with open('example_data/example_data.json') as f:
               data = json.loads(f.read().strip().splitlines()[-1])
-          values = dict(A=0.03, G=-0.00003, r=1.2, wQ=0.027, wL=32.69, eta=-0.02,
+          values = dict(A=0.03, G=-0.00003, r=1.2, wQ=0.027, wL=32.69, eta=0.2,
                         xi=-0.001, phase=0.0, c3=0, c2=0, c1=0, c0=0)
           params = {k: {'value': v, 'vary': True, 'min': None, 'max': None}
                     for k, v in values.items()}
@@ -54,9 +54,12 @@ jobs:
               out = json.loads(fr.run_fit(json.dumps(dict(
                   kind=kind, freqs=data['freq_list'], signal=data['fitsub'], params=params))))
               P = out['polarization']['P']
-              print(f"{kind:18s} success={out['stats']['success']}  P={P * 100:.2f}%")
+              print(f"{kind:18s} success={out['stats']['success']}  P={P * 100:.2f}%"
+                    f"  eta={out['params']['eta']['value']:.3f}")
               assert out['stats']['success'], kind
-              assert 0.3 < P < 0.5, (kind, P)
+              # The example event fits to P ~ 40% with eta ~ 0.11 and finite error bars.
+              assert 0.37 < P < 0.43, (kind, P)
+              assert out['stats']['errorbars'], (kind, 'no uncertainties')
           EOF
 
       # Self-contained site: page files plus the module and example data beside them.

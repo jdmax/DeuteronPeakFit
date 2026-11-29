@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Deuteron Peak Fit — in the browser</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.2/plotly.min.js" charset="utf-8"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div>
+      <h1>Deuteron Peak Fit</h1>
+      <p class="lede">
+        Fit spin-1 NMR signals to the Dulya lineshape with
+        <a href="https://github.com/jdmax/DeuteronPeakFit"><code>deuteron_fit</code></a>
+        and lmfit — running in your browser via
+        <a href="https://pyodide.org/">Pyodide</a>. Nothing is uploaded.
+      </p>
+    </div>
+    <div id="status" class="status" data-state="loading" role="status" aria-live="polite">
+      <span class="dot" aria-hidden="true"></span><span id="status-text">Starting…</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- ── Controls ─────────────────────────────────────────── -->
+    <aside class="panel controls">
+      <section>
+        <h2>1. Data</h2>
+        <div class="row">
+          <button id="load-example" type="button">Load example signal</button>
+          <label class="file-button">
+            Open file…
+            <input id="file-input" type="file" accept=".json,.jsonl,.csv,.txt,.dat,.tsv">
+          </label>
+        </div>
+        <p class="hint">JSON (object, list of objects, or one object per line) or CSV / whitespace columns.</p>
+        <div id="data-options" class="grid-2" hidden>
+          <label id="event-wrap" class="span-2">Event
+            <select id="event-select"></select>
+          </label>
+          <label>Frequency
+            <select id="x-select"></select>
+          </label>
+          <label>Signal
+            <select id="y-select"></select>
+          </label>
+        </div>
+        <p id="data-summary" class="hint"></p>
+      </section>
+
+      <section>
+        <h2>2. Model</h2>
+        <div class="segmented" role="radiogroup" aria-label="Fit function">
+          <label><input type="radio" name="kind" value="fit"> <code>fit</code></label>
+          <label><input type="radio" name="kind" value="fit_complex" checked> <code>fit_complex</code></label>
+          <label><input type="radio" name="kind" value="fit_complex_cubic"> <code>fit_complex_cubic</code></label>
+        </div>
+        <p id="kind-desc" class="hint"></p>
+      </section>
+
+      <section>
+        <h2>3. Initial parameters</h2>
+        <table class="param-table">
+          <thead>
+            <tr><th>Param</th><th>Value</th><th title="Let lmfit vary this parameter">Vary</th><th>Min</th><th>Max</th></tr>
+          </thead>
+          <tbody id="param-body"></tbody>
+        </table>
+        <div class="row">
+          <button id="reset-params" type="button" class="secondary">Reset defaults</button>
+          <button id="use-results" type="button" class="secondary" disabled>Use fit results</button>
+        </div>
+        <p class="hint">The dashed curve on the plot is the model at these values. Hover a name for its meaning.</p>
+      </section>
+
+      <div class="actions">
+        <button id="run-fit" type="button" class="primary" disabled>Run fit</button>
+        <p id="message" class="message" role="alert"></p>
+      </div>
+    </aside>
+
+    <!-- ── Output ───────────────────────────────────────────── -->
+    <section class="output">
+      <div class="panel">
+        <div id="plot" class="plot" aria-label="Signal, initial guess, fit and residuals"></div>
+        <p id="plot-empty" class="empty">Load the example signal or open a file to begin.</p>
+      </div>
+
+      <div id="results" class="results" hidden>
+        <div class="tiles">
+          <div class="tile">
+            <div class="tile-label">Vector polarization <i>P</i></div>
+            <div class="tile-value" id="P-value">—</div>
+            <div class="tile-sub" id="P-err"></div>
+          </div>
+          <div class="tile">
+            <div class="tile-label">Tensor polarization <i>P</i><sub>zz</sub></div>
+            <div class="tile-value" id="Pzz-value">—</div>
+            <div class="tile-sub" id="Pzz-err"></div>
+          </div>
+          <div class="tile">
+            <div class="tile-label">Reduced χ²</div>
+            <div class="tile-value small" id="redchi">—</div>
+            <div class="tile-sub" id="fit-status"></div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Fitted parameters</h2>
+          <table class="result-table">
+            <thead><tr><th>Param</th><th>Initial</th><th>Fitted</th><th>Std. error</th></tr></thead>
+            <tbody id="result-body"></tbody>
+          </table>
+          <p id="stderr-note" class="hint" hidden>
+            lmfit could not estimate uncertainties for this fit (the covariance matrix was not available).
+          </p>
+          <div class="row">
+            <button id="download-csv" type="button" class="secondary">Download curves (CSV)</button>
+          </div>
+        </div>
+
+        <details class="panel">
+          <summary>lmfit fit report</summary>
+          <pre id="report"></pre>
+        </details>
+      </div>
+
+      <details class="panel" open>
+        <summary>Equivalent Python</summary>
+        <p class="hint">The same fit using the module directly — updates with your choices.</p>
+        <pre><code id="python-code"></code></pre>
+        <button id="copy-code" type="button" class="secondary">Copy</button>
+      </details>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    Lineshape after Dulya <i>et al.</i>, NIM A 398 (1997) 109; complex lineshape after
+    Kisselev <i>et al.</i>, NIM A 354 (1995) 249 and McClellan, EPJ A 61 (2025) 176.
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

@@ -109,6 +109,10 @@ An example signal is included for fitting. `example.py` gives an example usage w
 
 Example fit of 40% polarized deuteron signal at 5T taken on ND<sub>3</sub> during Run Group C at [Jefferson Lab](https://www.jlab.org/).
 
+### Web demo
+
+You can also try the fit in your browser without installing anything: **[jdmax.github.io/DeuteronPeakFit](https://jdmax.github.io/DeuteronPeakFit/)**. It runs this module with lmfit in [Pyodide](https://pyodide.org/) on the example signal or your own data, and shows the equivalent Python for each fit. The source is in [`web/`](web/).
+
 ## Author
 Written in 2021 by J. Maxwell (https://orcid.org/0000-0003-2710-4646). Added complex fitting in 2026.
 
